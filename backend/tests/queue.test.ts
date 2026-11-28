@@ -84,7 +84,9 @@ describe('customer join', () => {
 
     const dup = await request(app).post(`/api/queue/locations/${locId}/join`).send({ mode: 'remote', name: 'Again', phone: phone(10), serviceIds: [svcId] });
     expect(dup.status).toBe(400);
-    expect(dup.body.data.accessToken).toBe(tok);
+    expect(dup.body.data?.accessToken).toBeUndefined(); // another device must not get this ticket's private link
+    const mine = await request(app).post(`/api/queue/locations/${locId}/join`).set('X-Device-Id', `testdevice${tag}10xx`).send({ mode: 'remote', name: 'Again', phone: phone(10), serviceIds: [svcId] });
+    expect(mine.body.data.accessToken).toBe(tok);
     await request(app).post(`/api/queue/tickets/${tok}/action`).send({ action: 'cancel' }).expect(200);
   });
 });

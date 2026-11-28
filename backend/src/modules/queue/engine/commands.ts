@@ -93,6 +93,11 @@ function baseTicket(s: LocState, type: TicketType, input: JoinInput, date: strin
 const findDuplicate = (s: LocState, phone?: string, deviceId?: string) =>
   s.tickets.find((t) => ['waiting', 'called', 'serving'].includes(t.status) && t.date === dayKey(s.now) && ((phone && t.phone === phone) || (deviceId && t.deviceId === deviceId)));
 
+// Only reopen an existing ticket for the device that created it — a phone number alone must never hand out someone else's ticket.
+const sameDevice = (t: { deviceId?: string | null }, deviceId?: string) => !!deviceId && t.deviceId === deviceId;
+const OTHER_DEVICE_TICKET = 'This phone number already has an active ticket here. Open it from "My tickets" on the phone that joined, or from the SMS/WhatsApp link you received.';
+const OTHER_DEVICE_BOOKING = 'This phone number already has a booking on this date. Open it from "My tickets" on the phone that booked, or from the SMS/WhatsApp link you received.';
+
 const assertOperable = (s: LocState) => {
   if (s.business.blocked) throw new QueueError(s.business.blocked);
 };
@@ -114,7 +119,9 @@ export function joinQueue(s: LocState, input: JoinInput, by?: { name: string }):
     if (remote && l.paused) throw new QueueError('The shop has paused remote joining. You can still join at the shop.');
     if (!input.phone && remote) throw new QueueError('A phone number is required to join remotely');
     const dup = findDuplicate(s, input.phone, input.deviceId);
-    if (dup) throw new QueueError(`You already have an active ticket (${dup.code}) here.`, { accessToken: dup.accessToken });
+    if (dup) throw sameDevice(dup, input.deviceId)
+      ? new QueueError(`You already have an active ticket (${dup.code}) here.`, { accessToken: dup.accessToken })
+      : new QueueError(OTHER_DEVICE_TICKET);
     if (input.deviceId) {
       const today = s.tickets.filter((t) => t.deviceId === input.deviceId && t.date === dayKey(n) && t.type !== 'reservation').length;
       if (today >= l.policy.maxTicketsPerDevicePerDay) throw new QueueError('Daily ticket limit for this device reached. Please join at the shop.');
@@ -165,7 +172,9 @@ export function bookReservation(s: LocState, input: BookInput): Ticket {
   if (input.date < dayKey(n)) throw new QueueError('Pick a future date');
   if ((s.ctx.strikes[input.phone] ?? 0) >= l.policy.noShowStrikeLimit) throw new QueueError('Booking is unavailable for this number after repeated no-shows. Please walk in.');
   const existing = s.tickets.find((t) => t.type === 'reservation' && t.phone === input.phone && t.date === input.date && ACTIVE.includes(t.status));
-  if (existing) throw new QueueError(`You already have booking ${existing.code} on this date.`, { accessToken: existing.accessToken });
+  if (existing) throw sameDevice(existing, input.deviceId)
+    ? new QueueError(`You already have booking ${existing.code} on this date.`, { accessToken: existing.accessToken })
+    : new QueueError(OTHER_DEVICE_BOOKING);
   if (s.tickets.filter((t) => t.phone === input.phone && t.status === 'pending_confirmation').length >= 2) {
     throw new QueueError('Too many unconfirmed bookings for this number. Confirm or cancel them first.');
   }

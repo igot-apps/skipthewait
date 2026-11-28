@@ -75,6 +75,18 @@ describe('customer ticket', () => {
     expect(again.status).toBeGreaterThanOrEqual(400);
   });
 
+  it('a phone number alone never reveals someone else’s ticket; the same device gets it back', async () => {
+    const tok = await join(5);
+    const body = { mode: 'remote', name: 'Impostor', phone: phone(5), serviceIds: [svcId] };
+    const other = await request(app).post(`/api/queue/locations/${locId}/join`).set('X-Device-Id', device(6)).send(body);
+    expect(other.status).toBe(400);
+    expect(JSON.stringify(other.body)).not.toContain(tok);
+    expect(other.body.error ?? other.body.message ?? JSON.stringify(other.body)).toMatch(/My tickets/);
+    const same = await request(app).post(`/api/queue/locations/${locId}/join`).set('X-Device-Id', device(5)).send(body);
+    expect(same.status).toBe(400);
+    expect(JSON.stringify(same.body)).toContain(tok);
+  });
+
   it('rejects an unknown action with a readable message', async () => {
     const tok = await join(2);
     const r = await request(app).post(`/api/queue/tickets/${tok}/action`).send({ action: 'teleport' });

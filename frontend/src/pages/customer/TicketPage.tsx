@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { saveTicket } from '../../lib/ticketImage';
-import { AlertTriangle, Bell, CheckCircle2, Clock, Download, MessageCircle, Navigation, QrCode, Send, XCircle } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle2, Clock, Download, Lock, MessageCircle, Navigation, QrCode, Send, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../api/client';
 import { useApi, useLive, useNow } from '../../lib/hooks';
@@ -196,7 +196,10 @@ export default function TicketPage() {
             if (r === 'downloaded') toast.success('Ticket saved to your downloads');
           } catch { toast.error('Could not save the ticket'); }
         }}><Download size={14} />Download ticket</button>
-        <p className="text-center text-[11px] text-slate-400">Bookmark this page or download the ticket — scan its QR to reopen it. Anyone with the link can manage it.</p>
+        <div className="flex gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+          <Lock size={14} className="mt-0.5 shrink-0" />
+          <span><b>Keep this ticket private.</b> Don’t share this page’s link or the downloaded ticket’s QR — anyone who has them can check in or cancel your place. Showing your ticket number at the counter is fine.</span>
+        </div>
       </div>
 
       <Modal open={wa} onClose={() => setWa(false)} title="WhatsApp">

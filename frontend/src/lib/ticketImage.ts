@@ -32,8 +32,9 @@ export async function ticketPng(c: TicketCard): Promise<Blob> {
 
   const qr = await loadImg(await QRCode.toDataURL(c.url, { margin: 1, width: 320 }));
   g.drawImage(qr, (W - 300) / 2, 610, 300, 300);
-  g.fillStyle = '#334155'; g.font = font(600, 24); g.fillText('Scan to open your live ticket', W / 2, 950);
-  g.fillStyle = '#94a3b8'; g.font = font(400, 20); g.fillText(c.brand, W / 2, 990);
+  g.fillStyle = '#334155'; g.font = font(600, 24); g.fillText('Scan to open your live ticket', W / 2, 945);
+  g.fillStyle = '#b45309'; g.font = font(600, 20); g.fillText('Keep private — don’t share this QR', W / 2, 980);
+  g.fillStyle = '#94a3b8'; g.font = font(400, 18); g.fillText(c.brand, W / 2, 1012);
 
   return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Could not create image'))), 'image/png'));
 }
