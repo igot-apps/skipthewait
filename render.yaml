@@ -1,0 +1,74 @@
+# SkipTheWait on Render: Postgres + API (Node web service) + web app (static site).
+# After the first deploy, set the two URL variables marked sync:false (see README notes in each comment).
+databases:
+  - name: skipthewait-db
+    databaseName: skipthewait
+    plan: basic-256mb
+    region: frankfurt
+
+services:
+  - type: web
+    name: skipthewait-api
+    runtime: node
+    plan: starter # always on, so queue timers (missed turns, no-shows, booking releases) run around the clock
+    region: frankfurt
+    rootDir: backend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npx prisma migrate deploy && node dist/app.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: skipthewait-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_SECRET
+        generateValue: true
+      # Full URL of the web app, e.g. https://skipthewait-web.onrender.com (comma-separate several)
+      - key: FRONTEND_URL
+        sync: false
+      # First platform owner, created once on first start
+      - key: PLATFORM_DEFAULT_ADMIN_EMAIL
+        sync: false
+      - key: PLATFORM_DEFAULT_ADMIN_PASSWORD
+        sync: false
+      # WhatsApp, SMS and MoMo stay simulated
+      - key: WHATSAPP_PROVIDER
+        value: simulated
+      - key: SMS_PROVIDER
+        value: simulated
+      - key: MOMO_PROVIDER
+        value: simulated
+      # Optional real Web Push: npx web-push generate-vapid-keys
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+
+  - type: web
+    name: skipthewait-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      # Full URL of the API, e.g. https://skipthewait-api.onrender.com
+      - key: VITE_API_URL
+        sync: false
+    headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /manifest.webmanifest
+        name: Cache-Control
+        value: no-cache
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
