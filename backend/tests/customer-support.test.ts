@@ -223,3 +223,26 @@ describe('provider sandbox and refunds', () => {
     expect(pays.some((x: { id: string }) => x.id === p.id)).toBe(true);
   });
 });
+
+describe('permanent business deletion (runs last: removes the test business)', () => {
+  it('owner-only, needs suspension and the typed slug; removes all data but keeps the audit record', async () => {
+    const slug = (await prisma.business.findUniqueOrThrow({ where: { id: bizId } })).slug;
+    const del = (tok: string, body: object) => request(app).delete(`/api/platform/businesses/${bizId}`).set(auth(tok)).send(body);
+    expect((await del(supportTok, { confirm: slug, reason: 'Closing account' })).status).toBe(403);
+    expect((await del(adminTok, { confirm: slug, reason: 'Closing account' })).status).toBe(400); // not suspended yet
+    expect((await request(app).post(`/api/platform/businesses/${bizId}/suspend`).set(auth(adminTok)).send({ reason: 'Owner asked to close' })).status).toBe(200);
+    expect((await del(adminTok, { confirm: 'wrong-slug', reason: 'Closing account' })).status).toBe(400);
+    expect((await del(adminTok, { confirm: slug, reason: 'Closing account' })).status).toBe(200);
+
+    expect((await request(app).get(`/api/platform/businesses/${bizId}`).set(auth(adminTok))).status).toBe(404);
+    expect(await prisma.location.count({ where: { businessId: bizId } })).toBe(0);
+    expect(await prisma.ticket.count({ where: { businessId: bizId } })).toBe(0);
+    expect(await prisma.payment.count({ where: { businessId: bizId } })).toBe(0);
+    expect(await prisma.notification.count({ where: { businessId: bizId } })).toBe(0);
+    expect(await prisma.eventLog.count({ where: { businessId: bizId } })).toBe(0);
+    expect((await request(app).post('/api/auth/login').send({ phone: phone(0), password: PW })).status).toBe(401);
+    expect((await request(app).get(B()).set(auth(ownerTok))).status).toBeGreaterThanOrEqual(401);
+    expect(await prisma.auditEntry.count({ where: { businessId: bizId, action: 'business.delete' } })).toBe(1);
+    await prisma.auditEntry.deleteMany({ where: { businessId: bizId } });
+  });
+});

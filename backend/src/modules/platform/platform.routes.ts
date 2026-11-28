@@ -157,6 +157,27 @@ router.post('/businesses/:id/reactivate', owner, async (req, res) => {
   res.json({ success: true });
 });
 
+/**
+ * Permanently delete a business and all its data (locations, staff, tickets, payments, support history…).
+ * Platform owner only, the business must be suspended first, and the slug must be typed to confirm.
+ * The audit trail is kept so the deletion itself stays on record.
+ */
+router.delete('/businesses/:id', owner, async (req, res) => {
+  const b = parse(z.object({ confirm: z.string().trim(), reason: z.string().trim().min(5, 'Give a reason (at least 5 characters)').max(300) }), req.body);
+  const biz = await prisma.business.findUnique({ where: { id: id(req) }, select: { id: true, name: true, slug: true, status: true } });
+  if (!biz) throw notFound('Business');
+  if (biz.status !== 'suspended') throw badRequest('Suspend the business before deleting it permanently.');
+  if (b.confirm !== biz.slug) throw badRequest(`Type the business slug "${biz.slug}" to confirm.`);
+  await prisma.$transaction([
+    prisma.notification.deleteMany({ where: { businessId: biz.id } }),
+    prisma.eventLog.deleteMany({ where: { businessId: biz.id } }),
+    prisma.business.delete({ where: { id: biz.id } }),
+  ]);
+  await audit(req.actor!, 'business.delete', { businessId: biz.id, target: biz.name, detail: `Permanently deleted (${biz.slug}): ${b.reason}`, ip: req.ip });
+  await logEvent({ kind: 'platform', level: 'warn', text: `${biz.name} (${biz.slug}) permanently deleted by ${req.actor!.name}` });
+  res.json({ success: true });
+});
+
 router.post('/businesses/:id/adjust', owner, async (req, res) => {
   const op = parse(z.object({
     kind: z.enum(['extend_trial', 'grant_days', 'change_plan', 'custom_price', 'coupon', 'expire']),

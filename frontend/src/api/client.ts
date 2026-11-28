@@ -64,7 +64,7 @@ export const api = {
   get: <T = any>(p: string) => http<T>('GET', p),
   post: <T = any>(p: string, b: unknown = {}) => http<T>('POST', p, b),
   patch: <T = any>(p: string, b: unknown = {}) => http<T>('PATCH', p, b),
-  del: <T = any>(p: string) => http<T>('DELETE', p),
+  del: <T = any>(p: string, b?: unknown) => http<T>('DELETE', p, b),
 };
 
 export function errMsg(e: unknown) {

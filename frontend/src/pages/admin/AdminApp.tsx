@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { Activity, Building2, CreditCard, FlaskConical, Headset, LayoutDashboard, LogOut, Megaphone, Package, ScrollText, Settings, ShieldCheck } from 'lucide-react';
+import { Activity, Building2, CreditCard, FlaskConical, Headset, LayoutDashboard, LogOut, Megaphone, Package, ScrollText, Settings, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useApi } from '../../lib/hooks';
 import { fmtDate, fmtDateTime, money } from '../../lib/util';
@@ -194,6 +194,7 @@ function BusinessDetail() {
   const [adjust, setAdjust] = useState(false);
   const [support, setSupport] = useState(false);
   const [note, setNote] = useState('');
+  const [del, setDel] = useState(false);
   if (error && !b) return <Empty>{error}</Empty>;
   if (!b) return <Empty>Loading…</Empty>;
   const sub = b.subscription;
@@ -248,13 +249,39 @@ function BusinessDetail() {
             <div className="flex gap-2"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note" /><button className="btn-secondary" disabled={!note.trim()} onClick={async () => { if (await act(api.post(`${P}/businesses/${b.id}/notes`, { text: note }).then(() => true), 'Note added')) { setNote(''); reload(); } }}>Add</button></div>
             <ul className="mt-2 space-y-1.5 text-sm">{b.notes.map((n, i) => <li key={i}><div>{n.text}</div><div className="text-xs text-slate-400">{n.by} · {fmtDateTime(Date.parse(n.at))}</div></li>)}</ul>
           </Card>
+          {isOwner && (
+            <Card title={<span className="text-rose-700">Danger zone</span>}>
+              <p className="text-sm text-slate-600">Permanently delete this business and all its locations, staff, tickets, bookings, payments and support history. This cannot be undone.</p>
+              {b.status !== 'suspended' && <p className="mt-1 text-xs text-amber-700">Suspend the business first.</p>}
+              <button className="btn-danger mt-3 w-full" disabled={b.status !== 'suspended'} onClick={() => setDel(true)}><Trash2 size={14} />Delete permanently</button>
+            </Card>
+          )}
         </div>
       </div>
       <Confirm open={suspend} onClose={() => setSuspend(false)} title={`Suspend ${b.name}?`} body="Their queues close immediately and the owner is notified." needReason="Reason (shown to the owner)" danger confirmLabel="Suspend" onConfirm={async (r) => { if (await act(api.post(`${P}/businesses/${b.id}/suspend`, { reason: r }).then(() => true), 'Suspended')) reload(); }} />
       <Confirm open={reveal} onClose={() => setReveal(false)} title="Reveal owner contact" body="This is written to the audit log." needReason="Why do you need it?" confirmLabel="Reveal" onConfirm={async (r) => { const c = await act(api.post<{ ownerPhone: string; email: string }>(`${P}/businesses/${b.id}/reveal`, { reason: r })); if (c) setContact(c); }} />
       {sub && <AdjustModal open={adjust} onClose={() => setAdjust(false)} bizId={b.id} onDone={reload} />}
       <SupportSessionModal open={support} onClose={() => setSupport(false)} bizId={b.id} bizName={b.name} />
+      {del && <DeleteBusinessModal biz={b} onClose={() => setDel(false)} />}
     </div>
+  );
+}
+
+function DeleteBusinessModal({ biz, onClose }: { biz: { id: string; name: string; slug: string }; onClose: () => void }) {
+  const navTo = useNavigate();
+  const [confirm, setConfirm] = useState('');
+  const [reason, setReason] = useState('');
+  const ready = confirm.trim() === biz.slug && reason.trim().length >= 5;
+  return (
+    <Modal open onClose={onClose} title={`Delete ${biz.name} permanently?`} footer={<button className="btn-danger" disabled={!ready} onClick={async () => {
+      if (await act(api.del(`${P}/businesses/${biz.id}`, { confirm: confirm.trim(), reason }).then(() => true), `${biz.name} deleted`)) { onClose(); navTo('/admin/businesses', { replace: true }); }
+    }}>Delete forever</button>}>
+      <div className="space-y-3">
+        <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">All locations, staff accounts, tickets, bookings, payments, notifications and support requests are removed. Staff can no longer sign in. Only the audit log keeps a record. This cannot be undone.</p>
+        <Field label={`Type the slug "${biz.slug}" to confirm`}><input className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" /></Field>
+        <Field label="Reason (kept in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      </div>
+    </Modal>
   );
 }
 
