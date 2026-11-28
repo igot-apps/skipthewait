@@ -3,14 +3,14 @@
 databases:
   - name: skipthewait-db
     databaseName: skipthewait
-    plan: basic-256mb
+    plan: free # expires after 30 days; upgrade to basic-256mb to keep data
     region: frankfurt
 
 services:
   - type: web
     name: skipthewait-api
     runtime: node
-    plan: starter # always on, so queue timers (missed turns, no-shows, booking releases) run around the clock
+    plan: free # sleeps after 15 min idle (queue timers pause); upgrade to starter for always-on
     region: frankfurt
     rootDir: backend
     buildCommand: npm ci --include=dev && npm run build
