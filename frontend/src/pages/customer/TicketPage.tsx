@@ -186,12 +186,17 @@ export default function TicketPage() {
             {!data.updates.length && <li className="text-xs text-slate-400">No updates yet</li>}
           </ul>
         </div>
-        <button className="btn-secondary w-full" onClick={async () => {
-          try {
-            const r = await saveTicket(ticketCard(data, brand));
-            if (r === 'downloaded') toast.success('Ticket saved to your downloads');
-          } catch { toast.error('Could not save the ticket'); }
-        }}><Download size={14} />Download ticket</button>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-secondary" onClick={async () => {
+            try {
+              const r = await saveTicket(ticketCard(data, brand));
+              if (r === 'downloaded') toast.success('Ticket saved to your downloads');
+            } catch { toast.error('Could not save the ticket'); }
+          }}><Download size={14} />Download ticket</button>
+          <a className="btn bg-[#25d366] text-white hover:bg-[#1ebe5b]" href={`https://wa.me/?text=${encodeURIComponent(selfMessage(ticketCard(data, brand)))}`} target="_blank" rel="noreferrer"
+            title="Opens WhatsApp with your ticket ready — choose “You (Message yourself)” and tap send"><MessageCircle size={14} />Send to my WhatsApp</a>
+        </div>
+        <p className="-mt-1 text-center text-[11px] text-slate-500">In WhatsApp, pick <b>“You (Message yourself)”</b> — free, and your ticket stays one tap away.</p>
         <div className="flex gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
           <Lock size={14} className="mt-0.5 shrink-0" />
           <span><b>Keep this ticket private.</b> Don’t share this page’s link or the downloaded ticket’s QR — anyone who has them can check in or cancel your place. Showing your ticket number at the counter is fine.</span>
@@ -224,6 +229,16 @@ export default function TicketPage() {
       {resched && <Reschedule base={base} data={data} onClose={() => setResched(false)} onDone={reload} />}
     </CustomerFrame>
   );
+}
+
+/** Text for the customer's own WhatsApp ("Message yourself"): the ticket and its private link. */
+function selfMessage(c: TicketCard) {
+  return `My ${c.kind.toLowerCase()} ${c.code} — ${c.shop} (${c.location})
+${c.lines.join(' · ')}
+
+Open my live ticket: ${c.url}
+
+Private — don’t forward this link.`;
 }
 
 function ticketCard(data: TicketData, brand: string): TicketCard {
