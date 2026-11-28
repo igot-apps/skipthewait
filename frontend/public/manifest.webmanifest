@@ -2,6 +2,7 @@
   "name": "SkipTheWait",
   "short_name": "SkipTheWait",
   "description": "Join the barbershop queue from anywhere.",
+  "id": "/",
   "start_url": "/me",
   "scope": "/",
   "display": "standalone",

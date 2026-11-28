@@ -9,6 +9,7 @@ import { enablePush, needsInstallForPush, platform, pushState } from '../../lib/
 import { rememberTicket } from '../../lib/tickets';
 import { usePlatform } from '../../store/platform';
 import { CustomerFrame } from './ShopPages';
+import { InstallApp } from '../../components/InstallApp';
 import { Badge, Confirm, Modal, Progress, STATUS_TONE, act, cx, statusLabel } from '../../components/ui/ui';
 import type { TicketData } from './types';
 
@@ -135,6 +136,8 @@ export default function TicketPage() {
           </div>
         )}
 
+        {active && <InstallApp title="Install SkipTheWait" text={needsInstallForPush() ? 'On iPhone, installing lets us alert you when it’s your turn.' : 'Get alerts when it’s your turn and reopen this ticket in one tap.'} />}
+
         {active && (
           <div className="card p-3">
             <div className="mb-2 text-sm font-medium">Updates even when this page is closed</div>
@@ -152,7 +155,7 @@ export default function TicketPage() {
                 </div>
               )}
             </div>
-            {platform() === 'iphone' && needsInstallForPush() && !t.channels.whatsapp && <p className="mt-2 text-[11px] text-amber-700">On iPhone, WhatsApp is the reliable way to get alerts with Safari closed.</p>}
+            {platform() === 'iphone' && needsInstallForPush() && !t.channels.whatsapp && <p className="mt-2 text-[11px] text-amber-700">On iPhone, install the app (above) or use WhatsApp to get alerts with Safari closed.</p>}
           </div>
         )}
 

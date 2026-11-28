@@ -5,6 +5,9 @@ import { Toaster } from 'react-hot-toast';
 import './index.css';
 import App from './App';
 import { registerSW } from './lib/push';
+import { initInstall } from './lib/install';
+
+initInstall();
 
 if (import.meta.env.PROD) void registerSW();
 

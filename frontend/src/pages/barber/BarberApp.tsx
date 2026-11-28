@@ -9,6 +9,7 @@ import { useAuth } from '../../store/auth';
 import { Announcements } from '../../components/layout/Banners';
 import { Badge, Confirm, Empty, Field, Modal, act, cx } from '../../components/ui/ui';
 import type { BusinessOverview, StaffTicket, StaffView } from '../staffTypes';
+import { InstallApp } from '../../components/InstallApp';
 
 /** Chooses the location when the barber works at more than one. */
 export default function BarberApp() {
@@ -89,10 +90,12 @@ function ChairScreen({ businessId, locationId }: { businessId: string; locationI
         </div>
         <Badge tone={!onHere ? 'slate' : live!.status === 'break' ? 'amber' : live!.status === 'available' ? 'green' : 'brand'}>{onHere ? live!.status : 'offline'}</Badge>
         {user.kind === 'staff' && user.role === 'owner' && <Link to={`/owner/${businessId}`} className="btn-ghost btn-sm">Owner</Link>}
+        <InstallApp variant="button" className="hidden sm:inline-flex" />
         <button className="btn-ghost btn-sm" onClick={logout}>Sign out</button>
       </div>
 
       <div className="space-y-4 p-4">
+        <InstallApp title="Install the barber screen" text="Opens full-screen from your home screen, like a normal app." />
         {!me ? (
           <div className="card p-6 text-center text-sm text-slate-600">You are not on the team at this location today.</div>
         ) : !onHere ? (
