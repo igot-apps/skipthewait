@@ -297,16 +297,23 @@ export function LinksPage() {
   const origin = window.location.origin;
   const [poster, setPoster] = useState<Location | null>(null);
   const copy = (t: string) => { void navigator.clipboard?.writeText(t); toast.success('Copied'); };
+  const shareText = (where: string, url: string) => `Skip the wait at ${where} — see the live queue and join from your phone, no app needed: ${url}`;
+  const WhatsAppShare = ({ where, url }: { where: string; url: string }) => (
+    <a className="btn-sm btn bg-[#25d366] text-white hover:bg-[#1ebe5b]" href={`https://wa.me/?text=${encodeURIComponent(shareText(where, url))}`} target="_blank" rel="noreferrer" title="Opens WhatsApp with the message ready — pick a chat, group or your status">
+      <Send size={14} />Share on WhatsApp
+    </a>
+  );
   return (
     <div className="space-y-4">
       <PageHeader title="Links, QR codes & TV display" sub="Share on WhatsApp status, Instagram bio and print the QR for your counter and door." />
       <Card title="Business link">
         <div className="flex flex-wrap items-center gap-2">
           <code className="rounded bg-slate-100 px-2 py-1 text-sm">{origin}/s/{b.slug}</code>
+          <WhatsAppShare where={b.name} url={`${origin}/s/${b.slug}`} />
           <button className="btn-secondary btn-sm" onClick={() => copy(`${origin}/s/${b.slug}`)}><Copy size={14} />Copy</button>
           <a className="btn-secondary btn-sm" href={`/s/${b.slug}`} target="_blank" rel="noreferrer">Open</a>
         </div>
-        <div className="mt-2 text-xs text-slate-500">WhatsApp share text: “Skip the wait at {b.name} — join our queue from your phone: {origin}/s/{b.slug}”</div>
+        <div className="mt-2 text-xs text-slate-500">Message sent: “{shareText(b.name, `${origin}/s/${b.slug}`)}”. Post it to your WhatsApp status or customer groups.</div>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
         {b.locations.map((l) => {
@@ -318,6 +325,7 @@ export function LinksPage() {
                 <div className="min-w-0 flex-1 space-y-2 text-sm">
                   <code className="block truncate rounded bg-slate-100 px-2 py-1 text-xs">{url}</code>
                   <div className="flex flex-wrap gap-2">
+                    <WhatsAppShare where={`${b.name} (${l.name})`} url={url} />
                     <button className="btn-secondary btn-sm" onClick={() => copy(url)}><Copy size={14} />Copy</button>
                     <button className="btn-secondary btn-sm" onClick={() => setPoster(l)}><Printer size={14} />Poster</button>
                     {plan.features.tv ? <a className="btn-secondary btn-sm" href={`/tv/${b.slug}/${l.slug}`} target="_blank" rel="noreferrer"><Monitor size={14} />TV display</a> : <Badge tone="amber">TV display not in plan</Badge>}
