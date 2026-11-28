@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { saveTicket } from '../../lib/ticketImage';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { saveTicket, type TicketCard } from '../../lib/ticketImage';
 import { AlertTriangle, Bell, CheckCircle2, Clock, Download, Lock, MessageCircle, Navigation, QrCode, Send, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../api/client';
@@ -27,6 +27,9 @@ export default function TicketPage() {
   const [push, setPush] = useState(pushState());
   const brand = usePlatform((p) => p.settings.brandName);
   const lastUpdate = useRef<string | null>(null);
+  const routeState = useLocation().state as { justCreated?: boolean } | null;
+  const navigate = useNavigate();
+  const autoSaved = useRef(false);
 
   // Remember the ticket on this device and surface new updates while the page is open.
   useEffect(() => {
@@ -37,6 +40,16 @@ export default function TicketPage() {
     if (top && lastUpdate.current && top.at !== lastUpdate.current) toast(`${top.title}\n${top.body}`, { icon: '🔔', duration: 6000, style: { whiteSpace: 'pre-line' } });
     lastUpdate.current = top?.at ?? '';
   }, [data, token]);
+
+  // Right after joining or booking, save the ticket image automatically (once; a refresh won't repeat it).
+  useEffect(() => {
+    if (!data || !routeState?.justCreated || autoSaved.current) return;
+    autoSaved.current = true;
+    navigate('.', { replace: true, state: null });
+    saveTicket(ticketCard(data, brand), { share: false })
+      .then(() => toast.success('Your ticket was saved to your downloads'))
+      .catch(() => undefined);
+  }, [data, routeState, navigate, brand]);
 
   if (error) return <CustomerFrame><div className="p-6 text-center text-sm text-slate-500">{error}</div></CustomerFrame>;
   if (!data) return <CustomerFrame><div className="p-6 text-center text-sm text-slate-500">Loading…</div></CustomerFrame>;
@@ -187,12 +200,7 @@ export default function TicketPage() {
         </div>
         <button className="btn-secondary w-full" onClick={async () => {
           try {
-            const when = t.scheduledStart ? `${fmtDate(t.scheduledStart)} at ${fmtTime(t.scheduledStart)}` : fmtDate(keyToMs(t.date));
-            const r = await saveTicket({
-              shop: v.business.name, location: l.name, kind: t.type === 'reservation' ? 'Booking' : 'Ticket', code: t.code,
-              name: `${t.name}${t.partySize > 1 ? ` + ${t.partySize - 1}` : ''}`, lines: [svcNames || '—', when, `~${t.expectedMin} min · ${money(t.price)}`],
-              url: location.href, brand,
-            });
+            const r = await saveTicket(ticketCard(data, brand));
             if (r === 'downloaded') toast.success('Ticket saved to your downloads');
           } catch { toast.error('Could not save the ticket'); }
         }}><Download size={14} />Download ticket</button>
@@ -214,6 +222,18 @@ export default function TicketPage() {
       {resched && <Reschedule base={base} data={data} onClose={() => setResched(false)} onDone={reload} />}
     </CustomerFrame>
   );
+}
+
+function ticketCard(data: TicketData, brand: string): TicketCard {
+  const t = data.ticket;
+  const v = data.location;
+  const svc = v.services.filter((x) => t.serviceIds.includes(x.id)).map((x) => x.name).join(' + ');
+  const when = t.scheduledStart ? `${fmtDate(t.scheduledStart)} at ${fmtTime(t.scheduledStart)}` : fmtDate(keyToMs(t.date));
+  return {
+    shop: v.business.name, location: v.location.name, kind: t.type === 'reservation' ? 'Booking' : 'Ticket', code: t.code,
+    name: `${t.name}${t.partySize > 1 ? ` + ${t.partySize - 1}` : ''}`, lines: [svc || '—', when, `~${t.expectedMin} min · ${money(t.price)}`],
+    url: window.location.href, brand,
+  };
 }
 
 interface WaMsg { id: string; at: string; dir: 'in' | 'out'; text: string; status: string | null }
