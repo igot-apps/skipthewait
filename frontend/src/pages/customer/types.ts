@@ -7,7 +7,7 @@ export interface PublicLocation {
   now: number;
   business: { id: string; name: string; features: Record<string, boolean>; bookingDaysAhead: number };
   location: { id: string; name: string; slug: string; hours: DayHours[]; paused: boolean; closure: { date: string; reason: string } | null };
-  policy: { graceMinutes: number; reservationsEnabled: boolean; reservationLateToleranceMin: number; defaultLeadMinutes: number; remoteJoinCutoffMin: number };
+  policy: { graceMinutes: number; reservationsEnabled: boolean; reservationLateToleranceMin: number; defaultLeadMinutes: number; remoteJoinCutoffMin: number; requeueOffset: number };
   services: PublicService[];
   open: boolean;
   unavailable: string | null;

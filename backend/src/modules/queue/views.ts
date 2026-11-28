@@ -25,7 +25,7 @@ export function publicLocationView(s: LocState) {
     now: n,
     business: { id: s.business.id, name: s.business.name, features: s.business.features, bookingDaysAhead: s.business.limits.bookingDaysAhead },
     location: { id: l.id, name: l.name, slug: l.slug, hours: l.hours, paused: l.paused, closure: isClosedToday(l, n) ? l.closure : null },
-    policy: { graceMinutes: l.policy.graceMinutes, reservationsEnabled: l.policy.reservationsEnabled, reservationLateToleranceMin: l.policy.reservationLateToleranceMin, defaultLeadMinutes: l.policy.defaultLeadMinutes, remoteJoinCutoffMin: l.policy.remoteJoinCutoffMin },
+    policy: { graceMinutes: l.policy.graceMinutes, reservationsEnabled: l.policy.reservationsEnabled, reservationLateToleranceMin: l.policy.reservationLateToleranceMin, defaultLeadMinutes: l.policy.defaultLeadMinutes, remoteJoinCutoffMin: l.policy.remoteJoinCutoffMin, requeueOffset: l.policy.requeueOffset },
     services: s.services.filter((x) => x.active).map(({ id, name, durationMin, price }) => ({ id, name, durationMin, price })),
     open,
     unavailable: s.business.blocked,

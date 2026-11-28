@@ -23,6 +23,7 @@ export default function TicketPage() {
   const [wa, setWa] = useState(false);
   const [cancel, setCancel] = useState(false);
   const [resched, setResched] = useState(false);
+  const [moveBack, setMoveBack] = useState(false);
   const [code, setCode] = useState('');
   const [push, setPush] = useState(pushState());
   const brand = usePlatform((p) => p.settings.brandName);
@@ -179,7 +180,7 @@ export default function TicketPage() {
             {!t.arrived && <button className="btn-secondary" onClick={() => run(doAction('on_my_way', 15), "Shop told you're on the way")}><Navigation size={14} />On my way</button>}
             {!t.arrived && <button className="btn-primary" disabled={!v.open} onClick={() => run(doAction('arrived'), 'Checked in')}><QrCode size={14} />I'm here</button>}
             {!t.arrived && <button className="btn-secondary" onClick={() => run(doAction('late', 10), 'Shop told you’re ~10 min late')}><Clock size={14} />Running late</button>}
-            {t.status === 'waiting' && <button className="btn-secondary" onClick={() => run(doAction('move_back'), 'Moved back a few places')}>Let others go first</button>}
+            {t.status === 'waiting' && <button className="btn-secondary" onClick={() => setMoveBack(true)}>Let others go first</button>}
             <button className="btn-secondary col-span-2 text-rose-600" onClick={() => setCancel(true)}>Cancel ticket</button>
           </div>
         )}
@@ -219,6 +220,20 @@ export default function TicketPage() {
         ) : <p className="text-sm">Add a phone number when joining to use WhatsApp updates.</p>}
       </Modal>
       <Confirm open={cancel} onClose={() => setCancel(false)} title={`Cancel ${t.code}?`} body="You'll lose your place. This can't be undone." confirmLabel="Yes, cancel" danger onConfirm={() => run(doAction('cancel'), 'Cancelled')} />
+      <Confirm open={moveBack} onClose={() => setMoveBack(false)} title="Let others go first?" confirmLabel={`Yes, move me back ${v.policy.requeueOffset}`}
+        onConfirm={() => run(doAction('move_back'), `Moved back ${v.policy.requeueOffset} places`)}
+        body={(() => {
+          const pos = proj?.position;
+          const left = Math.max(0, 2 - t.voluntaryMoves);
+          return (
+            <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
+              <li>You move back <b>up to {v.policy.requeueOffset} places</b>{pos ? <> (you’re <b>#{pos}</b> now)</> : null}, so the people behind you are served first and you’ll be served later. If fewer people are behind you, you just go after them.</li>
+              <li>You keep your ticket and get the same alerts when your turn comes. It doesn’t count as a missed turn.</li>
+              {t.type === 'reservation' && t.protected && <li className="text-amber-700">Your booking priority ends — you join the regular queue.</li>}
+              <li>This can’t be undone. You can do this {left === 1 ? 'once more' : `${left} times`} today{left === 1 ? '' : ' on this ticket'}.</li>
+            </ul>
+          );
+        })()} />
       {resched && <Reschedule base={base} data={data} onClose={() => setResched(false)} onDone={reload} />}
     </CustomerFrame>
   );
