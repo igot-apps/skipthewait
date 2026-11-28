@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { saveTicket, type TicketCard } from '../../lib/ticketImage';
 import { AlertTriangle, Bell, CheckCircle2, Clock, Download, Lock, MessageCircle, Navigation, QrCode, Send, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -28,9 +28,6 @@ export default function TicketPage() {
   const [push, setPush] = useState(pushState());
   const brand = usePlatform((p) => p.settings.brandName);
   const lastUpdate = useRef<string | null>(null);
-  const routeState = useLocation().state as { justCreated?: boolean } | null;
-  const navigate = useNavigate();
-  const autoSaved = useRef(false);
 
   // Remember the ticket on this device and surface new updates while the page is open.
   useEffect(() => {
@@ -41,16 +38,6 @@ export default function TicketPage() {
     if (top && lastUpdate.current && top.at !== lastUpdate.current) toast(`${top.title}\n${top.body}`, { icon: '🔔', duration: 6000, style: { whiteSpace: 'pre-line' } });
     lastUpdate.current = top?.at ?? '';
   }, [data, token]);
-
-  // Right after joining or booking, save the ticket image automatically (once; a refresh won't repeat it).
-  useEffect(() => {
-    if (!data || !routeState?.justCreated || autoSaved.current) return;
-    autoSaved.current = true;
-    navigate('.', { replace: true, state: null });
-    saveTicket(ticketCard(data, brand), { share: false })
-      .then(() => toast.success('Your ticket was saved to your downloads'))
-      .catch(() => undefined);
-  }, [data, routeState, navigate, brand]);
 
   if (error) return <CustomerFrame><div className="p-6 text-center text-sm text-slate-500">{error}</div></CustomerFrame>;
   if (!data) return <CustomerFrame><div className="p-6 text-center text-sm text-slate-500">Loading…</div></CustomerFrame>;

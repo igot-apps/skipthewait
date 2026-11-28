@@ -39,13 +39,13 @@ export async function ticketPng(c: TicketCard): Promise<Blob> {
   return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Could not create image'))), 'image/png'));
 }
 
-/** Share sheet on phones that support files ("Save image"), otherwise a normal download. share:false (no tap, e.g. automatic) always downloads. */
-export async function saveTicket(c: TicketCard, opts: { share?: boolean } = {}): Promise<'shared' | 'downloaded'> {
+/** Share sheet on phones that support files ("Save image"), otherwise a normal download. */
+export async function saveTicket(c: TicketCard): Promise<'shared' | 'downloaded'> {
   const blob = await ticketPng(c);
   const name = `ticket-${c.code}.png`;
   const file = new File([blob], name, { type: 'image/png' });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (opts.share !== false && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && nav.canShare?.({ files: [file] })) {
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && nav.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: `${c.kind} ${c.code}` }); return 'shared'; }
     catch (e) { if ((e as Error).name === 'AbortError') return 'shared'; }
   }

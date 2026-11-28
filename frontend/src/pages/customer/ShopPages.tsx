@@ -130,7 +130,7 @@ export function LocationPage() {
       saveContact({ name, phone });
       rememberTicket({ token: r.accessToken, code: r.code, locationId: l.id, shop: `${v.business.name} · ${l.name}`, date: tab === 'join' ? dayKey(now) : date, at: Date.now() });
       toast.success(tab === 'join' ? `You're in! Ticket ${r.code}` : `Booking ${r.code} held — please confirm`);
-      nav(`/t/${r.accessToken}`, { state: { justCreated: true } }); // ticket page saves the ticket image once
+      nav(`/t/${r.accessToken}`);
     } catch (e) {
       toast.error((e as Error).message);
       const tok = (e as ApiError).data as { accessToken?: string } | undefined;
