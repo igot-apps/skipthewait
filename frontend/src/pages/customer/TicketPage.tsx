@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, Bell, CheckCircle2, Clock, MessageCircle, Navigation, QrCode, Send, XCircle } from 'lucide-react';
+import { saveTicket } from '../../lib/ticketImage';
+import { AlertTriangle, Bell, CheckCircle2, Clock, Download, MessageCircle, Navigation, QrCode, Send, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../api/client';
 import { useApi, useLive, useNow } from '../../lib/hooks';
@@ -24,6 +25,7 @@ export default function TicketPage() {
   const [resched, setResched] = useState(false);
   const [code, setCode] = useState('');
   const [push, setPush] = useState(pushState());
+  const brand = usePlatform((p) => p.settings.brandName);
   const lastUpdate = useRef<string | null>(null);
 
   // Remember the ticket on this device and surface new updates while the page is open.
@@ -183,7 +185,18 @@ export default function TicketPage() {
             {!data.updates.length && <li className="text-xs text-slate-400">No updates yet</li>}
           </ul>
         </div>
-        <p className="text-center text-[11px] text-slate-400">Bookmark this page — it is your ticket. Anyone with the link can manage it.</p>
+        <button className="btn-secondary w-full" onClick={async () => {
+          try {
+            const when = t.scheduledStart ? `${fmtDate(t.scheduledStart)} at ${fmtTime(t.scheduledStart)}` : fmtDate(keyToMs(t.date));
+            const r = await saveTicket({
+              shop: v.business.name, location: l.name, kind: t.type === 'reservation' ? 'Booking' : 'Ticket', code: t.code,
+              name: `${t.name}${t.partySize > 1 ? ` + ${t.partySize - 1}` : ''}`, lines: [svcNames || '—', when, `~${t.expectedMin} min · ${money(t.price)}`],
+              url: location.href, brand,
+            });
+            if (r === 'downloaded') toast.success('Ticket saved to your downloads');
+          } catch { toast.error('Could not save the ticket'); }
+        }}><Download size={14} />Download ticket</button>
+        <p className="text-center text-[11px] text-slate-400">Bookmark this page or download the ticket — scan its QR to reopen it. Anyone with the link can manage it.</p>
       </div>
 
       <Modal open={wa} onClose={() => setWa(false)} title="WhatsApp">
