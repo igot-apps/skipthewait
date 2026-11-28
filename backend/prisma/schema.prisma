@@ -1,0 +1,545 @@
+// SkipTheWait production schema. Mirrors simulation/src/engine/types.ts (minus simulation-only fields).
+// Every tenant-owned table carries businessId so queries can always be scoped to one business.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── Platform ─────────────
+
+enum AdminRole {
+  platform_owner
+  support_agent
+}
+
+model PlatformAdmin {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  passwordHash   String
+  role           AdminRole
+  active         Boolean   @default(true)
+  sessionVersion Int       @default(0)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  supportSessions SupportSession[]
+}
+
+/// Single row (id = 1). JSON fields keep the shape used by the simulation.
+model PlatformSettings {
+  id               Int      @id @default(1)
+  brandName        String   @default("SkipTheWait")
+  tagline          String   @default("Skip the wait. Not the cut.")
+  primaryColor     String   @default("#0f766e")
+  supportPhone     String   @default("")
+  supportWhatsapp  String   @default("")
+  currency         String   @default("GHS")
+  defaultTrialDays Int      @default(14)
+  graceDays        Int      @default(3)
+  reminderDays     Int      @default(3)
+  signupsOpen      Boolean  @default(true)
+  maintenance      Json     @default("{\"enabled\":false,\"message\":\"\"}")
+  /// Simulated provider behaviour: { failureRates, outages, renewalSuccessRate }
+  providerSim      Json     @default("{\"failureRates\":{\"push\":0,\"whatsapp\":0,\"sms\":0},\"outages\":{\"push\":false,\"whatsapp\":false,\"sms\":false},\"renewalSuccessRate\":0.9}")
+  updatedAt        DateTime @updatedAt
+}
+
+model Plan {
+  id          String   @id
+  name        String
+  description String   @default("")
+  price       Decimal  @db.Decimal(10, 2)
+  billingDays Int
+  trialDays   Int
+  /// { locations, barbers, monthlyTickets, bookingDaysAhead, smsPerMonth }
+  limits      Json
+  /// { whatsapp, push, sms, tv, bookings, analytics }
+  features    Json
+  active      Boolean  @default(true)
+  public      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  subscriptions Subscription[]
+  payments      Payment[]
+}
+
+model Coupon {
+  code      String   @id
+  pct       Int
+  cycles    Int
+  maxUses   Int
+  uses      Int      @default(0)
+  expiresAt DateTime
+  active    Boolean  @default(true)
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  audience  String // all | owners | barbers | customers
+  severity  String // info | warning | critical
+  active    Boolean  @default(true)
+  by        String
+  createdAt DateTime @default(now())
+}
+
+model Incident {
+  id         String    @id @default(cuid())
+  service    String
+  text       String
+  severity   String // minor | major
+  at         DateTime  @default(now())
+  resolvedAt DateTime?
+}
+
+// ───────────── Tenants ─────────────
+
+enum BusinessStatus {
+  active
+  suspended
+}
+
+model Business {
+  id         String         @id @default(cuid())
+  name       String
+  slug       String         @unique
+  ownerName  String
+  ownerPhone String
+  email      String
+  city       String
+  status     BusinessStatus @default(active)
+  /// { at, reason, by } while suspended
+  suspension Json?
+  brandColor String         @default("#0f766e")
+  tagline    String         @default("")
+  source     String         @default("signup") // seed | signup | admin
+  smsUsed    Int            @default(0)
+  /// [{ at, by, text }] internal platform notes
+  notes      Json           @default("[]")
+  createdAt  DateTime       @default(now())
+
+  subscription   Subscription?
+  locations      Location[]
+  services       Service[]
+  staff          Staff[]
+  tickets        Ticket[]
+  payments       Payment[]
+  supportTickets SupportTicket[]
+  supportSessions SupportSession[]
+  dailyStats     DailyStat[]
+}
+
+enum SubStatus {
+  trial
+  active
+  past_due
+  expired
+  cancelled
+}
+
+model Subscription {
+  businessId    String    @id
+  planId        String
+  status        SubStatus
+  startedAt     DateTime  @default(now())
+  trialEndsAt   DateTime?
+  periodEnd     DateTime
+  autoRenew     Boolean   @default(true)
+  graceUntil    DateTime?
+  /// { code, pct, cyclesLeft }
+  coupon        Json?
+  customPrice   Decimal?  @db.Decimal(10, 2)
+  /// { network, phone } saved MoMo wallet
+  momo          Json?
+  renewAttempts Int       @default(0)
+  /// reminder keys already sent, e.g. "trial-3"
+  reminders     String[]  @default([])
+  updatedAt     DateTime  @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  plan     Plan     @relation(fields: [planId], references: [id])
+
+  @@index([status, periodEnd])
+}
+
+model Location {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  slug       String
+  address    String   @default("")
+  city       String   @default("")
+  /// 7 entries, index 0 = Sunday: { open, close, closed }
+  hours      Json
+  /// QueuePolicy (grace, requeue, reservations, limits…)
+  policy     Json
+  status     String   @default("active") // active | archived
+  paused     Boolean  @default(false)
+  /// { date, reason, at } when closed for today
+  closure    Json?
+  counterDate String  @default("")
+  counterN   Int      @default(0)
+  counterR   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  tickets  Ticket[]
+  barbers  BarberLive[]
+
+  @@unique([businessId, slug])
+  @@index([businessId])
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  durationMin Int
+  price       Decimal  @db.Decimal(10, 2)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+enum StaffRole {
+  owner
+  barber
+}
+
+enum StaffStatus {
+  invited
+  active
+  disabled
+}
+
+model Staff {
+  id              String      @id @default(cuid())
+  businessId      String
+  name            String
+  phone           String
+  email           String?
+  role            StaffRole
+  status          StaffStatus @default(invited)
+  passwordHash    String?
+  sessionVersion  Int         @default(0)
+  inviteCode      String?
+  inviteExpiresAt DateTime?
+  locationIds     String[]    @default([])
+  /// [{ day, start, end }]
+  shifts          Json        @default("[]")
+  /// [{ id, date, locationId, start, end }]
+  extraShifts     Json        @default("[]")
+  /// [{ date, reason }]
+  absences        Json        @default("[]")
+  /// learned actual/expected service-time ratio used for ETAs
+  learned         Float       @default(1)
+  served          Int         @default(0)
+  lastLoginAt     DateTime?
+  createdAt       DateTime    @default(now())
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  live     BarberLive?
+
+  @@unique([businessId, phone])
+  @@index([phone])
+}
+
+enum BarberStatus {
+  offline
+  available
+  calling
+  serving
+  break
+}
+
+/// Live chair state of a barber (one row per clocked-in barber).
+model BarberLive {
+  staffId    String       @id
+  locationId String
+  status     BarberStatus @default(offline)
+  ticketId   String?
+  breakUntil DateTime?
+  since      DateTime     @default(now())
+
+  staff    Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId])
+}
+
+/// Last undoable barber action (30 s window).
+model UndoEntry {
+  staffId  String   @id
+  at       DateTime @default(now())
+  label    String
+  ticket   Json
+  barber   Json
+  afterRev Int
+}
+
+// ───────────── Queue ─────────────
+
+enum TicketType {
+  remote
+  walkin
+  reservation
+}
+
+enum TicketStatus {
+  pending_confirmation
+  scheduled
+  waiting
+  called
+  serving
+  done
+  cancelled
+  no_show
+}
+
+model Ticket {
+  id              String       @id @default(cuid())
+  /// secret used in the customer's ticket link (customers have no account)
+  accessToken     String       @unique
+  code            String
+  businessId      String
+  locationId      String
+  date            String // YYYY-MM-DD in Africa/Accra
+  type            TicketType
+  status          TicketStatus
+  name            String
+  phone           String?
+  deviceId        String?
+  partySize       Int          @default(1)
+  serviceIds      String[]
+  expectedMin     Int
+  price           Decimal      @db.Decimal(10, 2)
+  sortKey         Float
+  rev             Int          @default(0)
+  arrived         Boolean      @default(false)
+  arrivedAt       DateTime?
+  onTheWayAt      DateTime?
+  expectedArrival DateTime?
+  leadMinutes     Int          @default(20)
+  /// { push, whatsapp, sms }
+  channels        Json
+  scheduledStart  DateTime?
+  protected       Boolean      @default(false)
+  confirmBy       DateTime?
+  confirmCode     String?
+  summonedAt      DateTime?
+  graceUntil      DateTime?
+  requeues        Int          @default(0)
+  voluntaryMoves  Int          @default(0)
+  calledAt        DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  barberId        String?
+  actualMin       Int?
+  cancelReason    String?
+  cancelledBy     String? // customer | shop | system
+  /// { almost, leaveNow, lastEta, dayBefore, hourBefore, atRisk }
+  notified        Json         @default("{}")
+  flags           String[]     @default([])
+  /// [{ at, text }]
+  history         Json         @default("[]")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId, date, status])
+  @@index([businessId, date])
+  @@index([phone, status])
+  @@index([deviceId, date])
+}
+
+/// Customer phone/browser (anonymous; id generated on the device).
+model Device {
+  id               String   @id
+  platform         String   @default("android") // android | iphone | other
+  push             String   @default("default") // default | granted | denied
+  /// Web Push subscription JSON (endpoint + keys)
+  pushSubscription Json?
+  installed        Boolean  @default(false)
+  phone            String?
+  name             String?
+  createdAt        DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+}
+
+/// No-show strikes per phone (used to block repeat abusers).
+model Strike {
+  id    String   @id @default(cuid())
+  phone String
+  at    DateTime @default(now())
+
+  @@index([phone, at])
+}
+
+// ───────────── Notifications ─────────────
+
+model Notification {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  businessId String?
+  ticketId   String?
+  deviceId   String?
+  phone      String?
+  staffId    String?
+  audience   String // customer | owner | barber
+  channel    String // push | whatsapp | sms | in_app
+  kind       String
+  title      String
+  body       String
+  status     String // delivered | failed
+  error      String?
+  fallback   Boolean  @default(false)
+  read       Boolean  @default(false)
+
+  @@index([ticketId])
+  @@index([businessId, at])
+  @@index([status, at])
+}
+
+/// WhatsApp conversation log (simulated provider stores both directions here).
+model WaMessage {
+  id     String   @id @default(cuid())
+  phone  String
+  at     DateTime @default(now())
+  dir    String // in | out
+  text   String
+  status String? // delivered | failed
+
+  @@index([phone, at])
+}
+
+/// Free 24-hour WhatsApp service window opened when the customer messages first.
+model WaWindow {
+  phone String   @id
+  until DateTime
+}
+
+// ───────────── Billing ─────────────
+
+model Payment {
+  id            String    @id @default(cuid())
+  businessId    String
+  planId        String
+  amount        Decimal   @db.Decimal(10, 2)
+  discount      Decimal   @default(0) @db.Decimal(10, 2)
+  network       String // MTN | Telecel | AT
+  phone         String
+  status        String // pending | success | failed | refunded
+  failureReason String?
+  kind          String // new | renewal | reactivation | upgrade
+  reference     String    @unique
+  auto          Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  resolvedAt    DateTime?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  plan     Plan     @relation(fields: [planId], references: [id])
+
+  @@index([businessId, createdAt])
+  @@index([status, createdAt])
+}
+
+// ───────────── Support & audit ─────────────
+
+model SupportTicket {
+  id         String   @id @default(cuid())
+  businessId String
+  subject    String
+  category   String
+  status     String   @default("open") // open | pending | resolved
+  priority   String   @default("normal") // low | normal | high
+  /// [{ at, from: owner|admin, name, text }]
+  messages   Json     @default("[]")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([status, updatedAt])
+}
+
+/// Time-boxed, audited access of a platform admin into one business.
+model SupportSession {
+  id         String    @id @default(cuid())
+  adminId    String
+  businessId String
+  reason     String
+  scope      String // read | write
+  startedAt  DateTime  @default(now())
+  expiresAt  DateTime
+  endedAt    DateTime?
+
+  admin    PlatformAdmin @relation(fields: [adminId], references: [id])
+  business Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, endedAt])
+}
+
+model AuditEntry {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  actor      String
+  role       String
+  action     String
+  businessId String?
+  target     String?
+  detail     String?
+  denied     Boolean  @default(false)
+  ip         String?
+
+  @@index([businessId, at])
+  @@index([at])
+}
+
+model EventLog {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  businessId String?
+  locationId String?
+  kind       String // queue | billing | platform | system | notify | booking
+  level      String // info | success | warn | error
+  text       String
+
+  @@index([businessId, at])
+  @@index([at])
+}
+
+model DailyStat {
+  businessId    String
+  locationId    String
+  date          String
+  served        Int     @default(0)
+  noShows       Int     @default(0)
+  cancelled     Int     @default(0)
+  waitTotal     Int     @default(0)
+  revenue       Decimal @default(0) @db.Decimal(12, 2)
+  remote        Int     @default(0)
+  walkin        Int     @default(0)
+  reservations  Int     @default(0)
+  notifications Int     @default(0)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@id([locationId, date])
+  @@index([businessId, date])
+}

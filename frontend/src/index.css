@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-50: 240 253 250;
+  --brand-100: 204 251 241;
+  --brand-500: 20 184 166;
+  --brand-600: 13 148 136;
+  --brand-700: 15 118 110;
+}
+
+html, body, #root { min-height: 100%; }
+body { @apply bg-slate-50 text-slate-800 antialiased; font-feature-settings: 'tnum' 1; }
+
+@layer components {
+  .card { @apply bg-white rounded-xl border border-slate-200 shadow-sm; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-[.98] whitespace-nowrap; }
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-secondary { @apply btn bg-white text-slate-700 border border-slate-300 hover:bg-slate-50; }
+  .btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
+  .btn-warn { @apply btn bg-amber-500 text-white hover:bg-amber-600; }
+  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
+  .btn-sm { @apply px-2.5 py-1.5 text-xs; }
+  .btn-lg { @apply px-5 py-3 text-base; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100; }
+  .label { @apply block text-xs font-medium text-slate-600 mb-1; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap; }
+  .table-wrap { @apply overflow-x-auto; }
+  .tbl { @apply w-full text-sm; }
+  .tbl th { @apply text-left text-xs font-medium text-slate-500 px-3 py-2 border-b border-slate-200 whitespace-nowrap; }
+  .tbl td { @apply px-3 py-2 border-b border-slate-100 align-top; }
+  .tbl tr:hover td { @apply bg-slate-50; }
+}
+
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(var(--brand-500) / .45); } 70% { box-shadow: 0 0 0 10px rgb(var(--brand-500) / 0); } 100% { box-shadow: 0 0 0 0 rgb(var(--brand-500) / 0); } }
+.pulse-ring { animation: pulse-ring 1.6s infinite; }
