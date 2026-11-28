@@ -17,7 +17,7 @@ export default function TvDisplay() {
   const blocked = v.unavailable ?? (!v.business.features.tv ? 'TV display is not included in this plan.' : null);
   const url = `${window.location.origin}/s/${slug}/${locSlug}`;
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <div className="flex min-h-dvh flex-col bg-white text-slate-900">
       <div className="flex items-center justify-between bg-brand-600 px-8 py-5 text-white">
         <div>
           <div className="text-3xl font-bold">{v.business.name}</div>

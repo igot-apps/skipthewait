@@ -48,7 +48,7 @@ export function RequireAuth({ kind, children }: { kind: 'staff' | 'admin' | 'any
   return <>{children}</>;
 }
 
-const Loading = () => <div className="grid min-h-screen place-items-center text-sm text-slate-400">Loading…</div>;
+const Loading = () => <div className="grid min-h-dvh place-items-center text-sm text-slate-400">Loading…</div>;
 
 export default function App() {
   useBrand();

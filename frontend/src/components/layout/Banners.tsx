@@ -24,7 +24,7 @@ export function MaintenanceGate({ children }: { children: React.ReactNode }) {
   const isAdmin = useAuth((a) => a.user?.kind === 'admin');
   if (!s.maintenance.enabled || isAdmin) return <>{children}</>;
   return (
-    <div className="grid min-h-[70vh] place-items-center p-6 text-center">
+    <div className="grid min-h-[70dvh] place-items-center p-6 text-center">
       <div className="max-w-sm">
         <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-amber-100 text-amber-700"><Wrench /></div>
         <h1 className="text-lg font-semibold">{s.brandName} is under maintenance</h1>

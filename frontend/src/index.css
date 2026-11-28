@@ -11,6 +11,35 @@
 }
 
 html, body, #root { min-height: 100%; }
+
+/* Feel like a native app on phones: no rubber-band bounce or pull-to-refresh drag of the whole page,
+   no grey tap flash, no double-tap zoom delay, no font inflation. Inner scroll areas still scroll. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html, body { overscroll-behavior: none; }
+a, button, [role="button"], label, summary, select { touch-action: manipulation; }
+
+/* Grid and flex columns may shrink below their content: a wide table then scrolls inside its own
+   .table-wrap instead of making the whole page wider than the phone screen. */
+.grid > *, main { min-width: 0; }
+
+/* iPhone zooms into inputs smaller than 16px when they're focused; keep them at 16px on phones. */
+@media (max-width: 640px) {
+  input, select, textarea, .input { font-size: 16px; }
+}
+
+/* Opened from the Home Screen: buttons and navigation don't get selected or show the long-press menu. */
+@media (display-mode: standalone) {
+  a, button, nav, [role="button"], [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
+}
 body { @apply bg-slate-50 text-slate-800 antialiased; font-feature-settings: 'tnum' 1; }
 
 @layer components {

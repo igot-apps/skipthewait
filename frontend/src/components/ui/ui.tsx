@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { errMsg } from '../../api/client';
 
@@ -50,16 +51,23 @@ export const SUB_TONE: Record<string, string> = { trial: 'blue', active: 'green'
 export const STATUS_TONE: Record<string, string> = { waiting: 'blue', called: 'violet', serving: 'brand', done: 'green', cancelled: 'slate', no_show: 'red', scheduled: 'blue', pending_confirmation: 'amber' };
 export const statusLabel = (s: string) => s.replace(/_/g, ' ');
 
-export function Stat({ label, value, sub, tone, icon }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'green' | 'red' | 'amber'; icon?: ReactNode }) {
-  return (
-    <div className="card p-4">
+export function Stat({ label, value, sub, tone, icon, onClick }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'green' | 'red' | 'amber'; icon?: ReactNode; onClick?: () => void }) {
+  const body = (
+    <>
       <div className="flex items-center justify-between text-xs font-medium text-slate-500">
         {label}
-        {icon && <span className="text-slate-400">{icon}</span>}
+        {icon ? <span className="text-slate-400">{icon}</span> : onClick && <ChevronRight size={14} className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />}
       </div>
       <div className={cx('mt-1 text-2xl font-semibold', tone === 'green' && 'text-emerald-600', tone === 'red' && 'text-rose-600', tone === 'amber' && 'text-amber-600')}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="card p-4">{body}</div>;
+  return (
+    <button type="button" onClick={onClick} title={`Show ${label.toLowerCase()} details`}
+      className="card group flex w-full cursor-pointer flex-col items-stretch justify-start p-4 text-left transition hover:bg-brand-50/40 hover:shadow-md hover:ring-1 hover:ring-brand-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]">
+      {body}
+    </button>
   );
 }
 
@@ -71,9 +79,9 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
     return () => window.removeEventListener('keydown', h);
   }, [open, onClose]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 p-0 sm:p-4" onMouseDown={onClose}>
-      <div className={cx('card w-full max-h-[92vh] overflow-y-auto rounded-b-none sm:rounded-xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
+  return createPortal(
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-slate-900/40 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
+      <div className={cx('card w-full max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-b-none pb-[env(safe-area-inset-bottom)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl sm:pb-0', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3">
           <div className="font-semibold">{title}</div>
           <button className="btn-ghost btn-sm" onClick={onClose} aria-label="Close"><X size={16} /></button>
@@ -81,22 +89,24 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
         <div className="p-4">{children}</div>
         {footer && <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 export function Drawer({ open, onClose, title, children, width = 'max-w-md' }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; width?: string }) {
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/30" onMouseDown={onClose}>
-      <div className={cx('h-full w-full overflow-y-auto bg-white shadow-xl', width)} onMouseDown={(e) => e.stopPropagation()}>
+  return createPortal(
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-40 flex justify-end overscroll-contain bg-slate-900/30" onMouseDown={onClose}>
+      <div className={cx('h-full w-full overflow-y-auto overscroll-contain bg-white pb-[env(safe-area-inset-bottom)] shadow-xl', width)} onMouseDown={(e) => e.stopPropagation()}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
           <div className="font-semibold">{title}</div>
           <button className="btn-ghost btn-sm" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

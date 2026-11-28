@@ -14,8 +14,8 @@ import type { PublicLocation, Shop } from './types';
 
 export function CustomerFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-slate-100">
-      <div className="mx-auto min-h-screen max-w-md bg-slate-50 shadow-sm">
+    <div className="min-h-dvh bg-slate-100">
+      <div className="mx-auto min-h-dvh max-w-md bg-slate-50 shadow-sm">
         <Announcements audience="customers" />
         {children}
         <div className="px-4 py-6 text-center text-[11px] text-slate-400">

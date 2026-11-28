@@ -25,7 +25,7 @@ export default function Home() {
   const user = useAuth((a) => a.user);
   if (user) return <Navigate to={homeFor(user)} replace />;
   return (
-    <div className="min-h-screen bg-gradient-to-b from-brand-50 to-white">
+    <div className="min-h-dvh bg-gradient-to-b from-brand-50 to-white">
       <div className="mx-auto max-w-4xl px-4 py-10 md:py-16">
         <div className="flex items-center gap-2 text-brand-700"><Scissors /><span className="text-lg font-semibold">{s.brandName}</span></div>
         <h1 className="mt-6 text-3xl font-bold text-slate-900 md:text-4xl">{s.tagline}.</h1>
@@ -75,7 +75,7 @@ export function Login() {
 
   return (
     <MaintenanceGate>
-      <div className="grid min-h-screen place-items-center bg-slate-50 p-4">
+      <div className="grid min-h-dvh place-items-center bg-slate-50 p-4">
         <div className="card w-full max-w-sm p-5">
           <Link to="/" className="mb-4 flex items-center gap-2 font-semibold text-brand-700"><Scissors size={18} />{usePlatform.getState().settings.brandName}</Link>
           <Tabs tabs={[{ id: 'staff', label: 'Shop staff' }, { id: 'invite', label: 'I have an invite' }, { id: 'platform', label: 'Platform' }]} value={tab} onChange={(t) => { setTab(t); setChoices(null); }} />

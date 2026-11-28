@@ -20,7 +20,7 @@ export function Shell({ title, subtitle, nav, children, banner }: { title: React
     </nav>
   );
   return (
-    <div className="flex min-h-[calc(100vh-3rem)]">
+    <div className="flex min-h-dvh">
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white lg:block">
         <div className="border-b border-slate-100 px-4 py-3">
           <div className="truncate font-semibold">{title}</div>
@@ -29,8 +29,8 @@ export function Shell({ title, subtitle, nav, children, banner }: { title: React
         {links}
       </aside>
       {open && (
-        <div className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)}>
-          <aside className="h-full w-64 bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-40 overscroll-contain bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)}>
+          <aside className="h-full w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div className="min-w-0">
                 <div className="truncate font-semibold">{title}</div>
@@ -43,12 +43,12 @@ export function Shell({ title, subtitle, nav, children, banner }: { title: React
         </div>
       )}
       <main className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
-          <button className="btn-ghost btn-sm" onClick={() => setOpen(true)} aria-label="Menu"><Menu size={18} /></button>
+        <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/95 px-2 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] lg:hidden">
+          <button className="btn-ghost min-h-11 min-w-11" onClick={() => setOpen(true)} aria-label="Menu"><Menu size={20} /></button>
           <div className="truncate text-sm font-semibold">{title}</div>
         </div>
         {banner}
-        <div className="mx-auto max-w-7xl p-4 md:p-6">{children}</div>
+        <div className="mx-auto max-w-7xl p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6">{children}</div>
       </main>
     </div>
   );

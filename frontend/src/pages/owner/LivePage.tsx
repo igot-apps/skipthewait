@@ -9,6 +9,7 @@ import { useBiz } from './OwnerApp';
 import { WalkInModal } from '../barber/BarberApp';
 import { Badge, Card, Confirm, Empty, PageHeader, Stat, Toggle, act, cx } from '../../components/ui/ui';
 import type { StaffTicket, StaffView } from '../staffTypes';
+import { KpiDetails, type Kpi } from './KpiDetails';
 
 export function useLocPicker() {
   const { b } = useBiz();
@@ -33,6 +34,7 @@ export default function LivePage() {
   const [closeOpen, setCloseOpen] = useState(false);
   const [walkIn, setWalkIn] = useState(false);
   const [cancelT, setCancelT] = useState<StaffTicket | null>(null);
+  const [kpi, setKpi] = useState<Kpi | null>(null);
   if (!l) return <Empty>No locations</Empty>;
   if (!v || v.location.id !== l.id) return <Empty>Loading…</Empty>;
   const run = async (p: Promise<unknown>, msg: string) => { if (await act(p.then(() => true), msg)) { await reload(); } };
@@ -42,7 +44,9 @@ export default function LivePage() {
   const today = v.tickets.filter((t) => t.date === key);
   const waiting = today.filter((t) => t.status === 'waiting').sort((a, c) => pos(a.id) - pos(c.id));
   const done = today.filter((t) => t.status === 'done');
-  const noShows = today.filter((t) => t.status === 'no_show').length;
+  const noShowList = today.filter((t) => t.status === 'no_show');
+  const noShows = noShowList.length;
+  const inService = today.filter((t) => t.status === 'serving' || t.status === 'called');
   const avgWait = done.length ? Math.round(done.reduce((a, t) => a + Math.max(0, ((t.startedAt ?? 0) - (t.arrivedAt ?? t.createdAt)) / MIN), 0) / done.length) : 0;
   const svcName = (t: StaffTicket) => v.services.filter((x) => t.serviceIds.includes(x.id)).map((x) => x.name).join(' + ');
   const closedToday = !!loc.closure && loc.closure.date === key;
@@ -76,11 +80,11 @@ export default function LivePage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-        <Stat label="Waiting" value={waiting.length} sub={`${waiting.filter((t) => t.arrived).length} at the shop`} />
-        <Stat label="In service" value={today.filter((t) => t.status === 'serving' || t.status === 'called').length} />
-        <Stat label="Served today" value={done.length} tone="green" />
-        <Stat label="Avg wait (in shop)" value={`${avgWait}′`} />
-        <Stat label="No-shows" value={noShows} tone={noShows > 2 ? 'red' : undefined} />
+        <Stat label="Waiting" value={waiting.length} sub={`${waiting.filter((t) => t.arrived).length} at the shop`} onClick={() => setKpi('waiting')} />
+        <Stat label="In service" value={inService.length} onClick={() => setKpi('serving')} />
+        <Stat label="Served today" value={done.length} tone="green" onClick={() => setKpi('served')} />
+        <Stat label="Avg wait (in shop)" value={`${avgWait}′`} onClick={() => setKpi('wait')} />
+        <Stat label="No-shows" value={noShows} tone={noShows > 2 ? 'red' : undefined} onClick={() => setKpi('noshow')} />
         <Stat label="Revenue (est.)" value={money(done.reduce((a, t) => a + t.price, 0))} />
       </div>
 
@@ -157,6 +161,7 @@ export default function LivePage() {
           </Card>
         </div>
       </div>
+      <KpiDetails kpi={kpi} onClose={() => setKpi(null)} v={v} now={now} waiting={waiting} inService={inService} done={done} noShows={noShowList} />
       <WalkInModal open={walkIn} onClose={() => setWalkIn(false)} view={v} url={`${q}/walkin`} onDone={reload} />
       <Confirm open={closeOpen} onClose={() => setCloseOpen(false)} title={`Close ${loc.name} for today?`} needReason="Reason shown to customers" danger confirmLabel="Close & notify customers" onConfirm={(r) => run(api.post(`${root}/locations/${loc.id}/close-today`, { reason: r }).then(reloadBiz), 'Shop closed — customers notified')} />
       <Confirm open={!!cancelT} onClose={() => setCancelT(null)} title={`Cancel ${cancelT?.code}?`} needReason="Reason (sent to customer)" danger confirmLabel="Cancel ticket" onConfirm={(r) => cancelT && run(api.post(`${q}/tickets/${cancelT.id}/cancel`, { reason: r }), 'Cancelled')} />

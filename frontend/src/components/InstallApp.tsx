@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, Check, Copy, Download, EllipsisVertical, MonitorDown, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { dismissInstall, installDismissed, installGuide, isIPad, pinStartUrl, promptInstall, useInstall, type Guide } from '../lib/install';
@@ -48,7 +49,7 @@ export function InstallApp({ variant = 'banner', title = 'Install the app', text
           <button aria-label="Not now" className="absolute -right-1.5 -top-1.5 rounded-full bg-white p-0.5 text-slate-400 shadow hover:text-slate-700" onClick={() => { dismissInstall(); setHidden(true); }}><X size={14} /></button>
         </div>
       )}
-      {open && <InstallGuide guide={guide} onClose={() => setOpen(false)} />}
+      {open && createPortal(<InstallGuide guide={guide} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
@@ -69,9 +70,9 @@ function InstallGuide({ guide, onClose }: { guide: Guide; onClose: () => void })
   const copy = async () => { try { await navigator.clipboard.writeText(location.href); toast.success('Link copied'); } catch { toast('Copy the link from the address bar'); } };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-900/50 sm:items-center sm:justify-center" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Install SkipTheWait" className="fixed inset-0 z-50 flex flex-col justify-end overscroll-contain bg-slate-900/50 sm:items-center sm:justify-center" onClick={onClose}>
       {guide === 'ios-safari' && ipad && <ArrowUp className="absolute right-24 top-2 animate-bounce text-white drop-shadow" size={40} />}
-      <div className={cx('mx-auto w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl', pointDown && 'mb-16 rounded-2xl')} onClick={(e) => e.stopPropagation()}>
+      <div className={cx('mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl', pointDown && 'mb-16 max-h-[calc(100dvh-6rem)] rounded-2xl')} onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center gap-3">
           <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />
           <div className="flex-1">
