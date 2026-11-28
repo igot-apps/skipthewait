@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, CheckCircle2, Circle, ExternalLink, Monitor, PauseCircle, Plus, Power, Scissors, UserCheck, UserX } from 'lucide-react';
+import { ArrowDown, CheckCircle2, Circle, ExternalLink, Monitor, PauseCircle, Plus, Power, QrCode, Scissors, UserCheck, UserX } from 'lucide-react';
 import { api } from '../../api/client';
 import { useApi, useLive, useNow } from '../../lib/hooks';
 import { MIN, dayKey, fmtTime, money } from '../../lib/util';
@@ -10,6 +10,7 @@ import { WalkInModal } from '../barber/BarberApp';
 import { Badge, Card, Confirm, Empty, PageHeader, Stat, Toggle, act, cx } from '../../components/ui/ui';
 import type { StaffTicket, StaffView } from '../staffTypes';
 import { KpiDetails, type Kpi } from './KpiDetails';
+import { TicketQRModal } from '../../components/TicketQRModal';
 
 export function useLocPicker() {
   const { b } = useBiz();
@@ -34,6 +35,7 @@ export default function LivePage() {
   const [closeOpen, setCloseOpen] = useState(false);
   const [walkIn, setWalkIn] = useState(false);
   const [cancelT, setCancelT] = useState<StaffTicket | null>(null);
+  const [qrT, setQrT] = useState<StaffTicket | null>(null);
   const [kpi, setKpi] = useState<Kpi | null>(null);
   if (!l) return <Empty>No locations</Empty>;
   if (!v || v.location.id !== l.id) return <Empty>Loading…</Empty>;
@@ -108,6 +110,7 @@ export default function LivePage() {
                         <td className="whitespace-nowrap">
                           {!t.arrived && <button title="Confirm arrival" className="btn-ghost btn-sm" onClick={() => run(api.post(`${q}/tickets/${t.id}/arrived`), 'Marked as here')}><UserCheck size={14} /></button>}
                           <button title="Move back" className="btn-ghost btn-sm" onClick={() => run(api.post(`${q}/tickets/${t.id}/requeue`), 'Moved back')}><ArrowDown size={14} /></button>
+                          <button title="Show ticket QR (customer lost their ticket)" className="btn-ghost btn-sm" onClick={() => setQrT(t)}><QrCode size={14} /></button>
                           <button title="Cancel" className="btn-ghost btn-sm text-rose-600" onClick={() => setCancelT(t)}><UserX size={14} /></button>
                         </td>
                       </tr>
@@ -162,6 +165,7 @@ export default function LivePage() {
         </div>
       </div>
       <KpiDetails kpi={kpi} onClose={() => setKpi(null)} v={v} now={now} waiting={waiting} inService={inService} done={done} noShows={noShowList} />
+      <TicketQRModal url={qrT ? `${q}/tickets/${qrT.id}/link` : null} code={qrT?.code ?? ''} onClose={() => setQrT(null)} />
       <WalkInModal open={walkIn} onClose={() => setWalkIn(false)} view={v} url={`${q}/walkin`} onDone={reload} />
       <Confirm open={closeOpen} onClose={() => setCloseOpen(false)} title={`Close ${loc.name} for today?`} needReason="Reason shown to customers" danger confirmLabel="Close & notify customers" onConfirm={(r) => run(api.post(`${root}/locations/${loc.id}/close-today`, { reason: r }).then(reloadBiz), 'Shop closed — customers notified')} />
       <Confirm open={!!cancelT} onClose={() => setCancelT(null)} title={`Cancel ${cancelT?.code}?`} needReason="Reason (sent to customer)" danger confirmLabel="Cancel ticket" onConfirm={(r) => cancelT && run(api.post(`${q}/tickets/${cancelT.id}/cancel`, { reason: r }), 'Cancelled')} />

@@ -3,7 +3,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../shared/utils/prisma';
-import { forbidden, notFound } from '../../shared/utils/errors';
+import { badRequest, forbidden, notFound } from '../../shared/utils/errors';
 import { parse, phoneSchema } from '../../shared/utils/common';
 import { authenticate } from '../../shared/middleware/auth.middleware';
 import { businessAccess } from '../../shared/middleware/business-access';
@@ -89,6 +89,15 @@ router.post('/walkin', ...write, async (req, res) => {
   }), req.body);
   const { result } = await withLocation(String(req.params.locationId), (s) => cmd.joinQueue(s, { ...b, mode: 'onsite' }, { name: actorName(req) }), { phone: b.phone });
   res.status(201).json({ success: true, data: { id: result.id, code: result.code, accessToken: result.accessToken } });
+});
+
+// ── Give a customer their ticket back (new phone, cleared data): staff show its private link as a QR to scan ──
+router.get('/tickets/:ticketId/link', ...write, async (req, res) => {
+  const t = await prisma.ticket.findUnique({ where: { id: String(req.params.ticketId) }, select: { locationId: true, code: true, name: true, status: true, accessToken: true } });
+  if (!t || t.locationId !== String(req.params.locationId)) throw notFound('Ticket');
+  if (!['waiting', 'called', 'serving', 'pending_confirmation', 'scheduled'].includes(t.status)) throw badRequest('This ticket is no longer active');
+  await audit(req.actor!, 'queue.ticket_link', { businessId: String(req.params.businessId), target: t.code, ip: req.ip });
+  res.json({ success: true, data: { code: t.code, name: t.name, accessToken: t.accessToken } });
 });
 
 // â”€â”€ Ticket actions by staff â”€â”€

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { ArrowDown, Check, Coffee, LogIn, LogOut, Megaphone, Play, Plus, RotateCcw, Scissors, Timer, UserCheck, UserX } from 'lucide-react';
+import { ArrowDown, Check, Coffee, LogIn, LogOut, Megaphone, Play, Plus, QrCode, RotateCcw, Scissors, Timer, UserCheck, UserX } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../api/client';
 import { useApi, useLive, useNow } from '../../lib/hooks';
@@ -10,6 +10,7 @@ import { Announcements } from '../../components/layout/Banners';
 import { Badge, Confirm, Empty, Field, Modal, act, cx } from '../../components/ui/ui';
 import type { BusinessOverview, StaffTicket, StaffView } from '../staffTypes';
 import { InstallApp } from '../../components/InstallApp';
+import { TicketQRModal } from '../../components/TicketQRModal';
 
 /** Chooses the location when the barber works at more than one. */
 export default function BarberApp() {
@@ -43,6 +44,7 @@ function ChairScreen({ businessId, locationId }: { businessId: string; locationI
   const [walkIn, setWalkIn] = useState(false);
   const [hold, setHold] = useState<string | null>(null);
   const [cancelT, setCancelT] = useState<StaffTicket | null>(null);
+  const [qrT, setQrT] = useState<StaffTicket | null>(null);
   const [lastNote, setLastNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -202,6 +204,7 @@ function ChairScreen({ businessId, locationId }: { businessId: string; locationI
                     {!t.arrived && <button title="Confirm arrival" className="btn-secondary btn-sm" disabled={busy} onClick={() => run(api.post(`${q}/tickets/${t.id}/arrived`), `${t.code} marked as here`)}><UserCheck size={14} /></button>}
                     {onHere && live!.status === 'available' && t.arrived && <button title="Serve out of order" className="btn-secondary btn-sm" disabled={busy} onClick={() => callNext(false, t.id)}><Scissors size={14} /></button>}
                     <button title="Move back" className="btn-secondary btn-sm" disabled={busy} onClick={() => run(api.post(`${q}/tickets/${t.id}/requeue`), `${t.code} moved back`)}><ArrowDown size={14} /></button>
+                    <button title="Show ticket QR (customer lost their ticket)" className="btn-secondary btn-sm" onClick={() => setQrT(t)}><QrCode size={14} /></button>
                     <button title="Cancel" className="btn-secondary btn-sm text-rose-600" onClick={() => setCancelT(t)}><UserX size={14} /></button>
                   </div>
                 </li>
@@ -220,6 +223,7 @@ function ChairScreen({ businessId, locationId }: { businessId: string; locationI
         </div>
       </div>
 
+      <TicketQRModal url={qrT ? `${q}/tickets/${qrT.id}/link` : null} code={qrT?.code ?? ''} onClose={() => setQrT(null)} />
       <WalkInModal open={walkIn} onClose={() => setWalkIn(false)} view={v} url={`${q}/walkin`} onDone={reload} />
       <Confirm open={!!hold} onClose={() => setHold(null)} title="Reservation due soon" body={<>{hold}<br /><br />Serve the walk-in anyway? The booked customer may wait.</>} confirmLabel="Serve anyway" onConfirm={() => callNext(true)} />
       <Confirm open={!!cancelT} onClose={() => setCancelT(null)} title={`Cancel ${cancelT?.code}?`} needReason="Reason (sent to the customer)" danger confirmLabel="Cancel ticket" onConfirm={(r) => cancelT && run(api.post(`${q}/tickets/${cancelT.id}/cancel`, { reason: r }), 'Ticket cancelled')} />

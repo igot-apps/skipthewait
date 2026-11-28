@@ -87,6 +87,18 @@ describe('customer ticket', () => {
     expect(JSON.stringify(same.body)).toContain(tok);
   });
 
+  it('staff can show an active ticket’s private link (lost ticket); not without access, not once finished', async () => {
+    const tok = await join(7);
+    const id = (await prisma.ticket.findUniqueOrThrow({ where: { accessToken: tok } })).id;
+    const url = `${B()}/locations/${locId}/queue/tickets/${id}/link`;
+    const r = await request(app).get(url).set(auth(ownerTok));
+    expect(r.status).toBe(200);
+    expect(r.body.data.accessToken).toBe(tok);
+    expect((await request(app).get(url)).status).toBe(401);
+    await request(app).post(`/api/queue/tickets/${tok}/action`).send({ action: 'cancel' }).expect(200);
+    expect((await request(app).get(url).set(auth(ownerTok))).status).toBe(400);
+  });
+
   it('rejects an unknown action with a readable message', async () => {
     const tok = await join(2);
     const r = await request(app).post(`/api/queue/tickets/${tok}/action`).send({ action: 'teleport' });
